@@ -1,0 +1,40 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: axon-cqrs-sample
+
+  # ---- Write side: MySQL (used for Axon's token store / saga store) ----
+  datasource:
+    url: jdbc:mysql://localhost:3306/axon_command?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+    username: axon
+    password: axon
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    database-platform: org.hibernate.dialect.MySQLDialect
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: false
+
+  # ---- Read side: MongoDB (denormalized query/view model) ----
+  data:
+    mongodb:
+      uri: mongodb://localhost:27017/axon_query
+
+# ---- Event store: Axon Server ----
+axon:
+  axonserver:
+    servers: localhost:8124
+  serializer:
+    general: jackson
+    events: jackson
+    messages: jackson
+
+logging:
+  level:
+    org.axonframework: INFO

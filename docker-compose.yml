@@ -1,0 +1,97 @@
+#version: "3.8"
+
+services:
+
+  # Event store for the write side (Axon Server community edition)
+  axonserver:
+    image: axoniq/axonserver:latest
+    hostname: axonserver
+    container_name: axonserver
+    ports:
+      - "8024:8024"   # Web dashboard: http://localhost:8024
+      - "8124:8124"   # gRPC port used by Axon client applications
+    environment:
+      - AXONIQ_AXONSERVER_STANDALONE=true
+    volumes:
+      - axonserver-data:/data
+      - axonserver-events:/eventdata
+      - axonserver-config:/config
+    networks:
+      - axon-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8024/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # Write-side relational store: Axon token store / saga store
+  mysql:
+    image: mysql:8.0
+    container_name: mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: axon_command
+      MYSQL_USER: axon
+      MYSQL_PASSWORD: axon
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    networks:
+      - axon-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uaxon", "-paxon"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # Read-side document store: query/view model
+  mongo:
+    image: mongo:7.0
+    container_name: mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_DATABASE: axon_query
+    volumes:
+      - mongo-data:/data/db
+    networks:
+      - axon-network
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+#  app:
+#    build:
+#      context: .
+#      dockerfile: Dockerfile
+#    container_name: axon-cqrs-app
+#    restart: unless-stopped
+#    depends_on:
+#      axonserver:
+#        condition: service_healthy
+#      mysql:
+#        condition: service_healthy
+#      mongo:
+#        condition: service_healthy
+#    ports:
+#      - "8080:8080"
+#    environment:
+#      SPRING_PROFILES_ACTIVE: docker
+#    networks:
+#      - axon-network
+
+networks:
+  axon-network:
+    driver: bridge
+
+volumes:
+  axonserver-data:
+  axonserver-events:
+  axonserver-config:
+  mysql-data:
+  mongo-data:
